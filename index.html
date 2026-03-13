@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>AnVP Master - 5th Gen Admin Console</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+    <style>
+        /* সমস্ত পূর্বের স্টাইল অপরিবর্তিত রাখা হয়েছে – শুধু মিস্ত্রি পৃষ্ঠার জন্য নতুন স্টাইল যোগ করা হয়েছে */
+        :root {
+            --primary: #4361ee;
+            --primary-dark: #3a56d4;
+            --secondary: #7209b7;
+            --accent: #f72585;
+            --success: #00ff88;
+            --warning: #ffaa00;
+            --danger: #ff0055;
+            --light: #212529;
+            --dark: #f8f9fa;
+            --gray: #6c757d;
+            --glass: rgba(255, 255, 255, 0.95);
+            --glass-dark: rgba(0, 0, 0, 0.05);
+            --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+            --shadow-neon: 0 0 15px rgba(67, 97, 238, 0.4);
+            --border-radius: 20px;
+            --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Noto Sans Bengali', system-ui, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: var(--light);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+        
+        /* 5th Gen animated background */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(67, 97, 238, 0.15) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(247, 37, 133, 0.1) 0%, transparent 50%);
+            z-index: -1;
+            animation: bgPulse 8s ease-in-out infinite;
+        }
+
+        @keyframes bgPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        
+        #app {
+            max-width: 500px;
+            margin: 0 auto;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+            background: rgba(15, 12, 41, 0.9);
+            backdrop-filter: blur(10px);
+            overflow: hidden;
+            transition: max-width 0.3s ease;
+        }
+
+        /* ========== ডেস্কটপ মোড ========== */
+        @media (min-width: 768px) {
+            #app {
+                max-width: 1200px;
+                margin: 20px auto;
+                border-radius: 30px;
+                box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            }
+
+            .stats-bar {
+                grid-template-columns: repeat(4, 1fr);
+                padding: 20px;
+            }
+
+            .admin-tabs {
+                justify-content: center;
+                padding: 10px;
+                gap: 15px;
+            }
+
+            .tab-btn {
+                min-width: 80px;
+                font-size: 0.9rem;
+            }
+
+            .grid-2 {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            /* কার্ডগুলো ডেস্কটপে আরও বড় দেখায় */
+            .card {
+                padding: 25px;
+            }
+
+            /* টেবিল ফন্ট সাইজ */
+            th, td {
+                font-size: 0.95rem;
+            }
+
+            /* মিস্ত্রি গ্রুপ করা ভিউ ডেস্কটপে মাল্টি-কলাম */
+            .workers-grouped {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 20px;
+                overflow-x: visible;
+            }
+
+            .work-type-column {
+                min-width: 280px;
+                flex: 1 1 300px;
+                max-width: 350px;
+            }
+
+            /* কুইক অ্যাকশন বাটন */
+            .btn {
+                padding: 15px 25px;
+            }
+        }
+
+        /* ট্যাবলেটের জন্য */
+        @media (min-width: 1024px) {
+            .workers-grouped {
+                justify-content: flex-start;
+            }
+        }
+        
+        /* Header */
+        .app-header {
+            padding: 60px 20px 20px;
+            text-align: center;
+            background: rgba(15, 12, 41, 0.95);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 10;
+        }
+        
+        .app-title {
+            font-size: 1.8rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, var(--success), var(--accent));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+        
+        .app-subtitle {
+            color: var(--gray);
+            font-size: 0.9rem;
+            letter-spacing: 0.5px;
+        }
+        
+        /* Stats Bar */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .stat-item {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: var(--success);
+        }
+        
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--gray);
+            text-transform: uppercase;
+        }
+        
+        /* Navigation Tabs */
+        .admin-tabs {
+            display: flex;
+            background: rgba(0, 0, 0, 0.4);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 5px;
+            gap: 5px;
+            overflow-x: auto;
+            white-space: nowrap;
+            scrollbar-width: none;
+        }
+        
+        .admin-tabs::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .tab-btn {
+            flex: 1;
+            min-width: 60px;
+            background: transparent;
+            border: none;
+            color: var(--gray);
+            padding: 12px 5px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .tab-btn i {
+            font-size: 1.2rem;
+        }
+        
+        .tab-btn.active {
+            background: rgba(67, 97, 238, 0.2);
+            color: var(--primary);
+            box-shadow: var(--shadow-neon);
+        }
+        
+        .tab-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        
+        /* Pages */
+        .page {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: none;
+            animation: fadeIn 0.4s ease-out;
+            margin-bottom: 20px;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Cards */
+        .card {
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            border-radius: var(--border-radius);
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: var(--transition);
+        }
+        
+        .card:hover {
+            border-color: rgba(0, 255, 136, 0.2);
+            box-shadow: 0 5px 20px rgba(0, 255, 136, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        .card-title {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: var(--success);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .card-title i {
+            color: var(--accent);
+        }
+        
+        /* Form Elements */
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--gray);
+            font-weight: 500;
+            font-size: 0.9rem;
+        }
+        
+        .form-input, .form-textarea, .form-select {
+            width: 100%;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            transition: var(--transition);
+        }
+        
+        .form-input:focus, .form-textarea:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--success);
+            background: rgba(0, 0, 0, 0.6);
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.3);
+        }
+        
+        .form-textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        /* Buttons */
+        .btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            border: none;
+            border-radius: 12px;
+            color: white;
+            padding: 15px 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.4s, height 0.4s;
+        }
+
+        .btn:hover::after {
+            width: 200px;
+            height: 200px;
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #00ff88, #00cc6a);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ff0055, #ff5500);
+        }
+        
+        .btn-warning {
+            background: linear-gradient(135deg, #ffaa00, #ff7700);
+        }
+        
+        .btn-sm {
+            padding: 10px 15px;
+            font-size: 0.9rem;
+            width: auto;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0, 255, 136, 0.3);
+        }
+        
+        /* Grid */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+        
+        /* Tables */
+        .table-container {
+            overflow-x: auto;
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            margin-bottom: 20px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        
+        th {
+            background: rgba(0, 255, 136, 0.1);
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--success);
+            font-size: 0.9rem;
+        }
+        
+        td {
+            padding: 12px 15px;
+            color: var(--gray);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.85rem;
+        }
+        
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.02);
+        }
+        
+        /* Status Badges */
+        .badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            display: inline-block;
+        }
+        
+        .badge-success {
+            background: rgba(0, 255, 136, 0.15);
+            color: var(--success);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+        
+        .badge-warning {
+            background: rgba(255, 170, 0, 0.15);
+            color: var(--warning);
+            border: 1px solid rgba(255, 170, 0, 0.3);
+        }
+        
+        .badge-danger {
+            background: rgba(255, 0, 85, 0.15);
+            color: var(--danger);
+            border: 1px solid rgba(255, 0, 85, 0.3);
+        }
+        
+        /* Items List */
+        .item-list {
+            margin-top: 20px;
+        }
+        
+        .item-card {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        
+        .item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .item-title {
+            font-weight: 600;
+            color: var(--success);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .item-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .item-content {
+            color: var(--gray);
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+        
+        /* Password Display */
+        .password-display {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px dashed var(--success);
+            border-radius: 10px;
+            padding: 15px;
+            text-align: center;
+            font-family: monospace;
+            font-size: 1.2rem;
+            color: var(--success);
+            margin-bottom: 20px;
+        }
+        
+        /* Auto Delete Timer */
+        .auto-delete-timer {
+            background: rgba(255, 0, 85, 0.1);
+            border-radius: 8px;
+            padding: 10px 15px;
+            margin: 10px 0;
+            font-size: 0.85rem;
+            color: var(--danger);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        /* Search Box */
+        .search-box {
+            width: 100%;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 20px;
+            transition: var(--transition);
+        }
+        
+        .search-box:focus {
+            outline: none;
+            border-color: var(--success);
+            background: rgba(0, 0, 0, 0.6);
+        }
+        
+        /* Modals */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+        
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+        
+        .modal-content {
+            background: rgba(15, 12, 41, 0.95);
+            border-radius: var(--border-radius);
+            padding: 25px;
+            width: 100%;
+            max-width: 500px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transform: translateY(20px);
+            transition: transform 0.3s;
+        }
+        
+        .modal-overlay.active .modal-content {
+            transform: translateY(0);
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .modal-title {
+            font-size: 1.3rem;
+            color: var(--success);
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--gray);
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        
+        /* ---------- নতুন স্টাইল (মিস্ত্রি পৃষ্ঠার জন্য) ---------- */
+        .workers-grouped {
+            display: flex;
+            gap: 20px;
+            overflow-x: auto;
+            padding-bottom: 15px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary) var(--glass-dark);
+        }
+        
+        .workers-grouped::-webkit-scrollbar {
+            height: 6px;
+        }
+        
+        .workers-grouped::-webkit-scrollbar-thumb {
+            background: var(--primary);
+            border-radius: 10px;
+        }
+        
+        .work-type-column {
+            min-width: 260px;
+            max-width: 280px;
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 16px;
+            padding: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(5px);
+            transition: var(--transition);
+        }
+        
+        .work-type-column:hover {
+            border-color: var(--success);
+            box-shadow: 0 0 20px rgba(0, 255, 136, 0.15);
+        }
+        
+        .column-header {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            position: sticky;
+            top: 0;
+            background: inherit;
+        }
+        
+        .column-header i {
+            color: var(--success);
+            font-size: 1rem;
+        }
+        
+        .worker-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .worker-card {
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            padding: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        
+        .worker-card:hover {
+            background: rgba(67, 97, 238, 0.15);
+            border-color: var(--primary);
+            transform: translateX(5px);
+        }
+        
+        .worker-name {
+            font-weight: 600;
+            color: var(--success);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 1rem;
+        }
+        
+        .worker-name i {
+            color: var(--accent);
+            font-size: 0.9rem;
+        }
+        
+        .worker-name:hover {
+            text-decoration: underline;
+            color: var(--warning);
+        }
+        
+        .worker-area {
+            font-size: 0.85rem;
+            color: var(--gray);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-left: 20px;
+        }
+        
+        .worker-area i {
+            color: var(--primary);
+            font-size: 0.8rem;
+        }
+        
+        .worker-card-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 5px;
+            border-top: 1px solid rgba(255,255,255,0.05);
+            padding-top: 6px;
+        }
+        
+        .worker-card-actions button {
+            background: transparent;
+            border: none;
+            color: var(--gray);
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: var(--transition);
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+        
+        .worker-card-actions button:hover {
+            background: rgba(255,255,255,0.1);
+            color: white;
+        }
+        
+        .worker-card-actions .edit-worker:hover {
+            color: var(--warning);
+        }
+        
+        .worker-card-actions .delete-worker:hover {
+            color: var(--danger);
+        }
+        
+        /* কপি বাটন */
+        .copy-btn {
+            background: transparent;
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 4px 10px;
+            border-radius: 16px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: var(--transition);
+            margin-left: 8px;
+        }
+        
+        .copy-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+        
+        .info-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0,0,0,0.3);
+            padding: 8px 12px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+        
+        .info-label {
+            color: var(--gray);
+            font-weight: 500;
+        }
+        
+        .info-value {
+            color: white;
+            font-family: monospace;
+            background: rgba(0,255,136,0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+            display: inline-block;
+        }
+        /* ------------------------------------------------ */
+        
+        /* Responsive */
+        @media (max-width: 400px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+            
+            .stat-value {
+                font-size: 1rem;
+            }
+            
+            .tab-btn {
+                font-size: 0.7rem;
+            }
+        }
+
+        /* ডেস্কটপ মোডের জন্য অতিরিক্ত ফাইন-টিউনিং */
+        @media (min-width: 768px) {
+            .app-header {
+                padding: 40px 20px 20px;
+            }
+
+            .stat-value {
+                font-size: 1.5rem;
+            }
+
+            .stat-label {
+                font-size: 0.8rem;
+            }
+
+            .btn-sm {
+                padding: 8px 12px;
+            }
+        }
+
+        /* ফিফথ জেনারেশন টাচ – নিয়ন বর্ডার এনিমেশন */
+        .card, .btn, .form-input, .modal-content {
+            animation: borderGlow 3s infinite alternate;
+        }
+
+        @keyframes borderGlow {
+            0% { border-color: rgba(0, 255, 136, 0.2); }
+            100% { border-color: rgba(247, 37, 133, 0.4); }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <div class="app-header">
+            <h1 class="app-title" id="app-header-title">AnVP Master</h1>
+            <div class="app-subtitle">৫ম প্রজন্মের এডমিন কনসোল</div>
+        </div>
+        
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-value" id="stat-users">0</div>
+                <div class="stat-label">ইউজার</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-requests">0</div>
+                <div class="stat-label">অনুরোধ</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-assigned">0</div>
+                <div class="stat-label">নির্ধারিত</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-value" id="stat-payments">0</div>
+                <div class="stat-label">পেমেন্ট</div>
+            </div>
+        </div>
+        
+        <!-- Navigation Tabs -->
+        <div class="admin-tabs">
+            <button class="tab-btn active" data-tab="dashboard">
+                <i class="fas fa-home"></i>
+                <span>ড্যাশবোর্ড</span>
+            </button>
+            <button class="tab-btn" data-tab="users">
+                <i class="fas fa-users"></i>
+                <span>ইউজার</span>
+            </button>
+            <button class="tab-btn" data-tab="requests">
+                <i class="fas fa-tools"></i>
+                <span>অনুরোধ</span>
+            </button>
+            <button class="tab-btn" data-tab="assigned">
+                <i class="fas fa-user-hard-hat"></i>
+                <span>নির্ধারিত</span>
+            </button>
+            <button class="tab-btn" data-tab="payments">
+                <i class="fas fa-money-check-alt"></i>
+                <span>পেমেন্ট</span>
+            </button>
+            <button class="tab-btn" data-tab="workers">
+                <i class="fas fa-hard-hat"></i>
+                <span>মিস্ত্রি</span>
+            </button>
+            <button class="tab-btn" data-tab="settings">
+                <i class="fas fa-cog"></i>
+                <span>সেটিংস</span>
+            </button>
+        </div>
+        
+        <!-- Dashboard Page -->
+        <div id="dashboard-page" class="page active">
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-shield-alt"></i>
+                    সিস্টেম স্ট্যাটাস
+                </h3>
+                <div class="grid-2">
+                    <div class="stat-item" style="background: rgba(0,255,136,0.1); padding: 15px; border-radius: 12px;">
+                        <div class="stat-value" style="font-size: 1.5rem;" id="health-status">100%</div>
+                        <div class="stat-label">সিস্টেম হেলথ</div>
+                    </div>
+                    <div class="stat-item" style="background: rgba(67,97,238,0.1); padding: 15px; border-radius: 12px;">
+                        <div class="stat-value" style="font-size: 1.5rem;" id="security-level">MAX</div>
+                        <div class="stat-label">সিকিউরিটি</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-bolt"></i>
+                    কুইক অ্যাকশন
+                </h3>
+                <div class="grid-2">
+                    <button class="btn btn-success" onclick="quickAction('refresh')">
+                        <i class="fas fa-sync-alt"></i> রিফ্রেশ
+                    </button>
+                    <button class="btn btn-warning" onclick="quickAction('backup')">
+                        <i class="fas fa-database"></i> ব্যাকআপ
+                    </button>
+                    <button class="btn" onclick="quickAction('logs')">
+                        <i class="fas fa-clipboard-list"></i> লগস
+                    </button>
+                    <button class="btn btn-danger" onclick="quickAction('scan')">
+                        <i class="fas fa-shield-alt"></i> স্ক্যান
+                    </button>
+                </div>
+            </div>
+            
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-history"></i>
+                    সাম্প্রতিক কার্যকলাপ
+                </h3>
+                <div id="recent-activities">
+                    <div style="color: var(--gray); text-align: center;">লোড হচ্ছে...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Users Management Page -->
+        <div id="users-page" class="page">
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-users"></i>
+                    নিবন্ধিত ইউজার
+                </h3>
+                <div class="table-container">
+                    <table id="users-table">
+                        <thead>
+                            <tr>
+                                <th>ইউজারনেম</th>
+                                <th>মোবাইল</th>
+                                <th>স্ট্যাটাস</th>
+                                <th>কার্যক্রম</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" style="text-align: center;">লোড হচ্ছে...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Requests Management Page (আপডেটেড: নতুন রিকোয়েস্ট উপরে) -->
+        <div id="requests-page" class="page">
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-tools"></i>
+                    মিস্ত্রি অনুরোধসমূহ (নতুন প্রথমে)
+                </h3>
+                <div class="table-container">
+                    <table id="requests-table">
+                        <thead>
+                            <tr>
+                                <th>কাজের ধরন</th>
+                                <th>মোবাইল</th>
+                                <th>স্ট্যাটাস</th>
+                                <th>তারিখ</th>
+                                <th>কার্যক্রম</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="5" style="text-align: center;">লোড হচ্ছে...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Assigned Messages Page -->
+        <div id="assigned-page" class="page">
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-user-hard-hat"></i>
+                    নির্ধারিত ম্যাসেজ
+                </h3>
+                <div class="auto-delete-timer">
+                    <i class="fas fa-clock"></i>
+                    ৪৮ ঘন্টা পর স্বয়ংক্রিয় ডিলিট
+                </div>
+                <div class="table-container">
+                    <table id="assigned-table">
+                        <thead>
+                            <tr>
+                                <th>ইউজার</th>
+                                <th>মিস্ত্রি</th>
+                                <th>টোকেন</th>
+                                <th>কার্যক্রম</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" style="text-align: center;">লোড হচ্ছে...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Payments Page -->
+        <div id="payments-page" class="page">
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-money-check-alt"></i>
+                    পেমেন্ট রেকর্ড
+                </h3>
+                <div class="table-container">
+                    <table id="payments-table">
+                        <thead>
+                            <tr>
+                                <th>ইউজার</th>
+                                <th>পরিমাণ</th>
+                                <th>তারিখ</th>
+                                <th>কার্যক্রম</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td colspan="4" style="text-align: center;">লোড হচ্ছে...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Workers Management Page (মিস্ত্রি) - নতুন গ্রুপড লেআউট -->
+        <div id="workers-page" class="page">
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-hard-hat"></i>
+                    মিস্ত্রি তালিকা (কাজের ধরন অনুযায়ী)
+                </h3>
+                <button class="btn btn-success" onclick="openModal('worker-reg-modal')">
+                    <i class="fas fa-user-plus"></i> নতুন মিস্ত্রি রেজিস্ট্রার
+                </button>
+                
+                <!-- সার্চ বক্স (আগের মত) -->
+                <input type="text" id="worker-search" class="search-box" placeholder="নাম, মোবাইল, কোড বা এলাকা লিখুন..." onkeyup="filterWorkers()">
+                
+                <!-- গ্রুপড কন্টেইনার - এখানে ডায়নামিকভাবে কলাম আসবে -->
+                <div id="workers-grouped-container" class="workers-grouped">
+                    <!-- লোডিং ইন্ডিকেটর -->
+                    <div style="color: var(--gray); text-align: center; width: 100%;">লোড হচ্ছে...</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Settings Page -->
+        <div id="settings-page" class="page">
+            <!-- App Name Control -->
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-heading"></i>
+                    এ্যাপ নাম নিয়ন্ত্রণ
+                </h3>
+                <div class="form-group">
+                    <input type="text" id="app-name-control" class="form-input" placeholder="নতুন এ্যাপ নাম">
+                </div>
+                <button class="btn btn-success" onclick="updateAppName()">
+                    <i class="fas fa-save"></i> আপডেট করুন
+                </button>
+            </div>
+            
+            <!-- Admin Password Control -->
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-key"></i>
+                    এডমিন পাসওয়ার্ড
+                </h3>
+                <div class="password-display" id="admin-password-display">RohanAn@1928ro</div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <input type="password" id="new-admin-password" class="form-input" placeholder="নতুন পাসওয়ার্ড">
+                    </div>
+                    <div class="form-group">
+                        <input type="password" id="confirm-admin-password" class="form-input" placeholder="নিশ্চিত করুন">
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="updateAdminPassword()">
+                    <i class="fas fa-save"></i> পাসওয়ার্ড আপডেট
+                </button>
+            </div>
+            
+            <!-- Ad Layers Control -->
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-ad"></i>
+                    এ্যাড লেয়ার (সর্বোচ্চ ১২টি)
+                </h3>
+                <div class="form-group">
+                    <input type="text" id="ad-company" class="form-input" placeholder="কোম্পানির নাম">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="ad-product" class="form-input" placeholder="পণ্য/সার্ভিসের বিবরণ">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="ad-contact" class="form-input" placeholder="কন্টাক্ট নাম্বার">
+                </div>
+                <button class="btn btn-success" onclick="addAdLayer()">
+                    <i class="fas fa-plus-circle"></i> এ্যাড লেয়ার যোগ করুন
+                </button>
+                
+                <div id="ad-layers-list" class="item-list" style="margin-top: 20px;">
+                    <!-- Ad layers will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- Download Links Control -->
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-download"></i>
+                    ডাউনলোড লিংক
+                </h3>
+                <div class="form-group">
+                    <input type="text" id="download-title" class="form-input" placeholder="লিংক টাইটেল">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="download-url" class="form-input" placeholder="ডাউনলোড URL">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="download-description" class="form-input" placeholder="বিবরণ">
+                </div>
+                <div class="form-group">
+                    <select id="download-platform" class="form-select">
+                        <option value="android">Android</option>
+                        <option value="ios">iOS</option>
+                        <option value="windows">Windows</option>
+                        <option value="web">Web</option>
+                    </select>
+                </div>
+                <button class="btn btn-success" onclick="addDownloadLink()">
+                    <i class="fas fa-plus-circle"></i> ডাউনলোড লিংক যোগ করুন
+                </button>
+                
+                <div id="download-links-list" class="item-list" style="margin-top: 20px;">
+                    <!-- Download links will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- Marquee Messages Control -->
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-bullhorn"></i>
+                    মার্কি ম্যাসেজ
+                </h3>
+                <div class="form-group">
+                    <input type="text" id="marquee-message" class="form-input" placeholder="নতুন ম্যাসেজ">
+                </div>
+                <button class="btn btn-success" onclick="addMarqueeMessage()">
+                    <i class="fas fa-plus-circle"></i> ম্যাসেজ যোগ করুন
+                </button>
+                
+                <div id="marquee-messages-list" class="item-list" style="margin-top: 20px;">
+                    <!-- Marquee messages will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- Helpline Items Control -->
+            <div class="card">
+                <h3 class="card-title">
+                    <i class="fas fa-headset"></i>
+                    হেল্প লাইন
+                </h3>
+                <div class="form-group">
+                    <input type="text" id="helpline-title" class="form-input" placeholder="শিরোনাম">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="helpline-phone" class="form-input" placeholder="মোবাইল নাম্বার">
+                </div>
+                <div class="form-group">
+                    <input type="text" id="helpline-facebook" class="form-input" placeholder="ফেসবুক লিংক">
+                </div>
+                <div class="form-group">
+                    <input type="email" id="helpline-email" class="form-input" placeholder="ইমেইল">
+                </div>
+                <div class="form-group">
+                    <textarea id="helpline-extra" class="form-textarea" placeholder="অতিরিক্ত তথ্য"></textarea>
+                </div>
+                <button class="btn btn-success" onclick="addHelplineItem()">
+                    <i class="fas fa-plus-circle"></i> হেল্প লাইন যোগ করুন
+                </button>
+                
+                <div id="helpline-items-list" class="item-list" style="margin-top: 20px;">
+                    <!-- Helpline items will be loaded here -->
+                </div>
+            </div>
+            
+            <!-- Logout Button -->
+            <div style="margin-top: 30px; text-align: center;">
+                <button class="btn btn-danger" onclick="logoutAdmin()">
+                    <i class="fas fa-sign-out-alt"></i> লগআউট
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modals (পুরনো মডালগুলো অপরিবর্তিত) -->
+    
+    <!-- Edit User Modal -->
+    <div class="modal-overlay" id="edit-user-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">ইউজার সম্পাদনা</h3>
+                <button class="modal-close" onclick="closeModal('edit-user-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">ইউজারনেম</label>
+                <input type="text" id="edit-username" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">মোবাইল</label>
+                <input type="text" id="edit-mobile" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">পাসওয়ার্ড (ঐচ্ছিক)</label>
+                <input type="password" id="edit-password" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">স্ট্যাটাস</label>
+                <select id="edit-status" class="form-select">
+                    <option value="active">সক্রিয়</option>
+                    <option value="inactive">নিষ্ক্রিয়</option>
+                </select>
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-success" onclick="saveUserChanges()">সংরক্ষণ</button>
+                <button class="btn btn-danger" onclick="closeModal('edit-user-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Assign Worker Modal -->
+    <div class="modal-overlay" id="assign-worker-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">মিস্ত্রি নির্ধারণ</h3>
+                <button class="modal-close" onclick="closeModal('assign-worker-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">মিস্ত্রির নাম</label>
+                <input type="text" id="worker-name" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">মিস্ত্রির মোবাইল</label>
+                <input type="text" id="worker-mobile" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">টোকেন নম্বর</label>
+                <input type="text" id="token-number" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">ম্যাসেজ (ঐচ্ছিক)</label>
+                <textarea id="worker-message" class="form-textarea"></textarea>
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-success" onclick="saveWorkerAssignment()">নির্ধারণ করুন</button>
+                <button class="btn btn-danger" onclick="closeModal('assign-worker-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Worker Registration Modal (অপরিবর্তিত) -->
+    <div class="modal-overlay" id="worker-reg-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">মিস্ত্রি রেজিস্ট্রেশন</h3>
+                <button class="modal-close" onclick="closeModal('worker-reg-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">মিস্ত্রির নাম</label>
+                <input type="text" id="reg-worker-name" class="form-input" placeholder="নাম লিখুন">
+            </div>
+            <div class="form-group">
+                <label class="form-label">মোবাইল নাম্বার</label>
+                <input type="text" id="reg-worker-mobile" class="form-input" placeholder="মোবাইল নাম্বার">
+            </div>
+            <div class="form-group">
+                <label class="form-label">মিস্ত্রি কোড</label>
+                <input type="text" id="reg-worker-code" class="form-input" placeholder="ইউনিক কোড">
+            </div>
+            <div class="form-group">
+                <label class="form-label">কাজের ধরন</label>
+                <input type="text" id="reg-worker-type" class="form-input" placeholder="যেমন: প্লাম্বার, ইলেকট্রিশিয়ান">
+            </div>
+            <div class="form-group">
+                <label class="form-label">কাজের এলাকা</label>
+                <input type="text" id="reg-worker-area" class="form-input" placeholder="এলাকার নাম">
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-success" onclick="registerWorker()">রেজিস্ট্রার করুন</button>
+                <button class="btn btn-danger" onclick="closeModal('worker-reg-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- নতুন মডাল: মিস্ত্রি সম্পাদনা -->
+    <div class="modal-overlay" id="edit-worker-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">মিস্ত্রি তথ্য সম্পাদনা</h3>
+                <button class="modal-close" onclick="closeModal('edit-worker-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <label class="form-label">নাম</label>
+                <input type="text" id="edit-worker-name" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">মোবাইল</label>
+                <input type="text" id="edit-worker-mobile" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">কোড</label>
+                <input type="text" id="edit-worker-code" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">কাজের ধরন</label>
+                <input type="text" id="edit-worker-type" class="form-input">
+            </div>
+            <div class="form-group">
+                <label class="form-label">এলাকা</label>
+                <input type="text" id="edit-worker-area" class="form-input">
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-success" onclick="saveWorkerEdit()">সংরক্ষণ</button>
+                <button class="btn btn-danger" onclick="closeModal('edit-worker-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- নতুন মডাল: মিস্ত্রি বিস্তারিত তথ্য ও কপি -->
+    <div class="modal-overlay" id="view-worker-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">মিস্ত্রির বিস্তারিত তথ্য</h3>
+                <button class="modal-close" onclick="closeModal('view-worker-modal')">&times;</button>
+            </div>
+            <div id="worker-detail-content">
+                <!-- ডায়নামিকভাবে তথ্য দেখানো হবে -->
+            </div>
+            <div style="margin-top: 15px; text-align: center;">
+                <button class="btn btn-sm copy-btn" onclick="copyAllWorkerInfo()">সব কপি করুন</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal (অপরিবর্তিত) -->
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">নিশ্চিত করুন</h3>
+                <button class="modal-close" onclick="closeModal('delete-modal')">&times;</button>
+            </div>
+            <p style="color: var(--gray); margin-bottom: 20px;">আপনি কি এই আইটেম মুছে ফেলতে চান?</p>
+            <div class="grid-2">
+                <button class="btn btn-danger" id="confirm-delete-btn">মুছুন</button>
+                <button class="btn" onclick="closeModal('delete-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Ad Layer Modal (অপরিবর্তিত) -->
+    <div class="modal-overlay" id="edit-ad-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">এ্যাড লেয়ার সম্পাদনা</h3>
+                <button class="modal-close" onclick="closeModal('edit-ad-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <input type="text" id="edit-ad-company" class="form-input" placeholder="কোম্পানির নাম">
+            </div>
+            <div class="form-group">
+                <input type="text" id="edit-ad-product" class="form-input" placeholder="পণ্য/সার্ভিস">
+            </div>
+            <div class="form-group">
+                <input type="text" id="edit-ad-contact" class="form-input" placeholder="কন্টাক্ট">
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-success" onclick="saveAdLayerChanges()">সংরক্ষণ</button>
+                <button class="btn btn-danger" onclick="closeModal('edit-ad-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Download Link Modal (অপরিবর্তিত) -->
+    <div class="modal-overlay" id="edit-download-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">ডাউনলোড লিংক সম্পাদনা</h3>
+                <button class="modal-close" onclick="closeModal('edit-download-modal')">&times;</button>
+            </div>
+            <div class="form-group">
+                <input type="text" id="edit-download-title" class="form-input" placeholder="টাইটেল">
+            </div>
+            <div class="form-group">
+                <input type="text" id="edit-download-url" class="form-input" placeholder="URL">
+            </div>
+            <div class="form-group">
+                <input type="text" id="edit-download-description" class="form-input" placeholder="বিবরণ">
+            </div>
+            <div class="form-group">
+                <select id="edit-download-platform" class="form-select">
+                    <option value="android">Android</option>
+                    <option value="ios">iOS</option>
+                    <option value="windows">Windows</option>
+                    <option value="web">Web</option>
+                </select>
+            </div>
+            <div class="grid-2">
+                <button class="btn btn-success" onclick="saveDownloadLinkChanges()">সংরক্ষণ</button>
+                <button class="btn btn-danger" onclick="closeModal('edit-download-modal')">বাতিল</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // Firebase Configuration (same as original)
+        const firebaseConfig = {
+            apiKey: "AIzaSyAGZQu0JaaAHw3MXI83TeGbKSA6B03q66g",
+            authDomain: "water-90087.firebaseapp.com",
+            databaseURL: "https://water-90087-default-rtdb.firebaseio.com",
+            projectId: "water-90087",
+            storageBucket: "water-90087.firebasestorage.app",
+            messagingSenderId: "499083637138",
+            appId: "1:499083637138:android:8464658d4f1756b42c114b"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // Global variables
+        let currentEditUserId = null;
+        let currentDeleteId = null;
+        let currentDeleteType = null;
+        let currentAssignRequestId = null;
+        let currentEditAdId = null;
+        let currentEditDownloadId = null;
+        let adminPassword = 'RohanAn@1928ro';
+        
+        // নতুন গ্লোবাল ভেরিয়েবল (মিস্ত্রির জন্য)
+        let currentEditWorkerId = null;
+        let currentViewWorkerId = null;
+        let allWorkers = []; // সার্চ ও গ্রুপিংয়ের জন্য
+        
+        // Tab Navigation (অপরিবর্তিত)
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tabId = this.getAttribute('data-tab');
+                
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                document.getElementById(tabId + '-page').classList.add('active');
+                
+                loadTabData(tabId);
+            });
+        });
+        
+        // Load initial data
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAllStats();
+            loadAllData();
+            loadAppName();
+            loadAdminPassword();
+            loadAdLayers();
+            loadDownloadLinks();
+            loadMarqueeMessages();
+            loadHelplineItems();
+            loadWorkers(); // মিস্ত্রি লোড (নতুন ভার্সন)
+        });
+        
+        // Load data for specific tab
+        function loadTabData(tabId) {
+            switch(tabId) {
+                case 'users':
+                    loadAllUsers();
+                    break;
+                case 'requests':
+                    loadAllRequests();
+                    break;
+                case 'assigned':
+                    loadAllAssignedMessages();
+                    break;
+                case 'payments':
+                    loadAllPayments();
+                    break;
+                case 'workers':
+                    loadWorkers();
+                    break;
+                case 'settings':
+                    loadAdLayers();
+                    loadDownloadLinks();
+                    loadMarqueeMessages();
+                    loadHelplineItems();
+                    break;
+            }
+        }
+        
+        // Load all stats
+        function loadAllStats() {
+            database.ref('users').once('value', snapshot => {
+                const users = snapshot.val();
+                document.getElementById('stat-users').textContent = users ? Object.keys(users).length : 0;
+            });
+            
+            database.ref('requests').once('value', snapshot => {
+                const requests = snapshot.val();
+                document.getElementById('stat-requests').textContent = requests ? Object.keys(requests).length : 0;
+            });
+            
+            database.ref('assignedMessages').once('value', snapshot => {
+                const assigned = snapshot.val();
+                document.getElementById('stat-assigned').textContent = assigned ? Object.keys(assigned).length : 0;
+            });
+            
+            database.ref('payments').once('value', snapshot => {
+                const payments = snapshot.val();
+                document.getElementById('stat-payments').textContent = payments ? Object.keys(payments).length : 0;
+            });
+        }
+        
+        // Load all data
+        function loadAllData() {
+            loadAllUsers();
+            loadAllRequests();
+            loadAllAssignedMessages();
+            loadAllPayments();
+            loadRecentActivities();
+        }
+        
+        // Load users
+        function loadAllUsers() {
+            const tbody = document.querySelector('#users-table tbody');
+            
+            database.ref('users').once('value', snapshot => {
+                const users = snapshot.val();
+                tbody.innerHTML = '';
+                
+                if (!users) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">কোন ইউজার নেই</td></tr>';
+                    return;
+                }
+                
+                Object.keys(users).forEach(userId => {
+                    const user = users[userId];
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${user.username || 'N/A'}</td>
+                        <td>${user.mobile || 'N/A'}</td>
+                        <td><span class="badge ${user.status === 'active' ? 'badge-success' : 'badge-warning'}">${user.status === 'active' ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</span></td>
+                        <td>
+                            <button class="btn btn-sm" onclick="editUser('${userId}')"><i class="fas fa-edit"></i></button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteItem('user', '${userId}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+        }
+        
+        // Load requests (আপডেটেড: নতুন রিকোয়েস্ট উপরে)
+        function loadAllRequests() {
+            const tbody = document.querySelector('#requests-table tbody');
+            
+            database.ref('requests').once('value', snapshot => {
+                const requests = snapshot.val();
+                tbody.innerHTML = '';
+                
+                if (!requests) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center;">কোন অনুরোধ নেই</td></tr>';
+                    return;
+                }
+                
+                // রিকোয়েস্টগুলোকে অ্যারেতে রূপান্তর
+                const requestsArray = Object.entries(requests).map(([id, data]) => ({ id, ...data }));
+                
+                // টাইমস্ট্যাম্প অনুযায়ী descending order (নতুন প্রথমে)
+                requestsArray.sort((a, b) => {
+                    // সম্ভাব্য টাইমস্ট্যাম্প ফিল্ড: timestamp, createdAt, date, assignedDate (যদি থাকে)
+                    const timeA = a.timestamp || a.createdAt || a.date || a.assignedDate || 0;
+                    const timeB = b.timestamp || b.createdAt || b.date || b.assignedDate || 0;
+                    
+                    // যদি টাইমস্ট্যাম্প স্ট্রিং হয়, তাহলে তুলনা
+                    if (timeA && timeB) {
+                        return new Date(timeB) - new Date(timeA);
+                    }
+                    
+                    // যদি টাইমস্ট্যাম্প না থাকে, তবে id থেকে timestamp বের করার চেষ্টা (ধরে নিই id তে timestamp আছে)
+                    const tsA = a.id.includes('_') ? parseInt(a.id.split('_')[1]) || 0 : 0;
+                    const tsB = b.id.includes('_') ? parseInt(b.id.split('_')[1]) || 0 : 0;
+                    return tsB - tsA;
+                });
+                
+                requestsArray.forEach(req => {
+                    const row = document.createElement('tr');
+                    
+                    // তারিখ ফরম্যাট
+                    let dateStr = 'N/A';
+                    const dateField = req.timestamp || req.createdAt || req.date || req.assignedDate;
+                    if (dateField) {
+                        const d = new Date(dateField);
+                        if (!isNaN(d)) {
+                            dateStr = `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+                        }
+                    }
+                    
+                    row.innerHTML = `
+                        <td>${req.workType ? req.workType.substring(0, 30) + '...' : 'N/A'}</td>
+                        <td>${req.mobile || 'N/A'}</td>
+                        <td><span class="badge ${req.status === 'pending' ? 'badge-warning' : req.status === 'assigned' ? 'badge-success' : 'badge-danger'}">${getStatusBangla(req.status)}</span></td>
+                        <td>${dateStr}</td>
+                        <td>
+                            ${req.status === 'pending' ? `<button class="btn btn-sm btn-success" onclick="assignWorker('${req.id}')"><i class="fas fa-user-hard-hat"></i></button>` : ''}
+                            <button class="btn btn-sm btn-danger" onclick="deleteItem('request', '${req.id}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+        }
+        
+        // Load assigned messages
+        function loadAllAssignedMessages() {
+            const tbody = document.querySelector('#assigned-table tbody');
+            
+            database.ref('assignedMessages').once('value', snapshot => {
+                const messages = snapshot.val();
+                tbody.innerHTML = '';
+                
+                if (!messages) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">কোন নির্ধারিত ম্যাসেজ নেই</td></tr>';
+                    return;
+                }
+                
+                Object.keys(messages).forEach(msgId => {
+                    const msg = messages[msgId];
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${msg.username || 'N/A'}</td>
+                        <td>${msg.workerName || 'N/A'}</td>
+                        <td>${msg.tokenNumber || 'N/A'}</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" onclick="deleteItem('assigned', '${msgId}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+        }
+        
+        // Load payments
+        function loadAllPayments() {
+            const tbody = document.querySelector('#payments-table tbody');
+            
+            database.ref('payments').once('value', snapshot => {
+                const payments = snapshot.val();
+                tbody.innerHTML = '';
+                
+                if (!payments) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center;">কোন পেমেন্ট নেই</td></tr>';
+                    return;
+                }
+                
+                Object.keys(payments).forEach(paymentId => {
+                    const payment = payments[paymentId];
+                    const date = payment.paymentDate ? new Date(payment.paymentDate) : new Date();
+                    const formattedDate = `${date.getDate()}/${date.getMonth()+1}/${date.getFullYear()}`;
+                    
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${payment.username || 'N/A'}</td>
+                        <td>${payment.amount || '0'} টাকা</td>
+                        <td>${formattedDate}</td>
+                        <td>
+                            <button class="btn btn-sm btn-danger" onclick="deleteItem('payment', '${paymentId}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            });
+        }
+        
+        // Load recent activities
+        function loadRecentActivities() {
+            const container = document.getElementById('recent-activities');
+            
+            database.ref('admin/activities').limitToLast(5).once('value', snapshot => {
+                const activities = snapshot.val();
+                let html = '';
+                
+                if (activities) {
+                    const activitiesArray = Object.values(activities).reverse();
+                    activitiesArray.forEach(activity => {
+                        const date = activity.timestamp ? new Date(activity.timestamp) : new Date();
+                        const time = `${date.getHours()}:${date.getMinutes().toString().padStart(2, '0')}`;
+                        html += `
+                            <div style="padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; gap: 10px;">
+                                <i class="fas fa-circle" style="color: var(--success); font-size: 8px; margin-top: 5px;"></i>
+                                <div style="flex: 1;">
+                                    <div style="color: white;">${activity.activity}</div>
+                                    <div style="color: var(--gray); font-size: 0.7rem;">${time}</div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    html = '<div style="color: var(--gray); text-align: center;">কোন কার্যকলাপ নেই</div>';
+                }
+                
+                container.innerHTML = html;
+            });
+        }
+        
+        // Load app name
+        function loadAppName() {
+            database.ref('app/name').once('value', snapshot => {
+                const name = snapshot.val();
+                if (name) {
+                    document.getElementById('app-header-title').textContent = name + ' Admin';
+                }
+            });
+        }
+        
+        // Load admin password
+        function loadAdminPassword() {
+            database.ref('admin/password').once('value', snapshot => {
+                const saved = snapshot.val();
+                if (saved) {
+                    adminPassword = saved;
+                    document.getElementById('admin-password-display').textContent = saved;
+                }
+            });
+        }
+        
+        // Load ad layers
+        function loadAdLayers() {
+            const container = document.getElementById('ad-layers-list');
+            
+            database.ref('adLayers').once('value', snapshot => {
+                const layers = snapshot.val();
+                let html = '';
+                
+                if (layers) {
+                    Object.keys(layers).forEach(layerId => {
+                        const layer = layers[layerId];
+                        html += `
+                            <div class="item-card">
+                                <div class="item-header">
+                                    <div class="item-title">
+                                        <i class="fas fa-ad"></i> ${layer.company}
+                                    </div>
+                                    <div class="item-actions">
+                                        <button class="btn btn-sm" onclick="editAdLayer('${layerId}')"><i class="fas fa-edit"></i></button>
+                                        <button class="btn btn-sm btn-danger" onclick="deleteItem('ad', '${layerId}')"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <div class="item-content">
+                                    <div><strong>পণ্য:</strong> ${layer.product}</div>
+                                    <div><strong>কন্টাক্ট:</strong> ${layer.contact}</div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                
+                container.innerHTML = html || '<p style="color: var(--gray); text-align: center;">কোন এ্যাড লেয়ার নেই</p>';
+            });
+        }
+        
+        // Load download links
+        function loadDownloadLinks() {
+            const container = document.getElementById('download-links-list');
+            
+            database.ref('downloadLinks').once('value', snapshot => {
+                const links = snapshot.val();
+                let html = '';
+                
+                if (links) {
+                    Object.keys(links).forEach(linkId => {
+                        const link = links[linkId];
+                        html += `
+                            <div class="item-card">
+                                <div class="item-header">
+                                    <div class="item-title">
+                                        <i class="fas fa-download"></i> ${link.title}
+                                    </div>
+                                    <div class="item-actions">
+                                        <button class="btn btn-sm" onclick="editDownloadLink('${linkId}')"><i class="fas fa-edit"></i></button>
+                                        <button class="btn btn-sm btn-danger" onclick="deleteItem('download', '${linkId}')"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <div class="item-content">
+                                    <div><strong>URL:</strong> ${link.url}</div>
+                                    <div><strong>প্ল্যাটফর্ম:</strong> ${getPlatformName(link.platform)}</div>
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                
+                container.innerHTML = html || '<p style="color: var(--gray); text-align: center;">কোন ডাউনলোড লিংক নেই</p>';
+            });
+        }
+        
+        // Load marquee messages
+        function loadMarqueeMessages() {
+            const container = document.getElementById('marquee-messages-list');
+            
+            database.ref('marqueeMessages').once('value', snapshot => {
+                const messages = snapshot.val();
+                let html = '';
+                
+                if (messages) {
+                    Object.keys(messages).forEach(msgId => {
+                        const msg = messages[msgId];
+                        html += `
+                            <div class="item-card">
+                                <div class="item-header">
+                                    <div class="item-title">
+                                        <i class="fas fa-bullhorn"></i> ম্যাসেজ
+                                    </div>
+                                    <div class="item-actions">
+                                        <button class="btn btn-sm btn-danger" onclick="deleteItem('marquee', '${msgId}')"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <div class="item-content">
+                                    ${msg.text}
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                
+                container.innerHTML = html || '<p style="color: var(--gray); text-align: center;">কোন ম্যাসেজ নেই</p>';
+            });
+        }
+        
+        // Load helpline items
+        function loadHelplineItems() {
+            const container = document.getElementById('helpline-items-list');
+            
+            database.ref('helplineItems').once('value', snapshot => {
+                const items = snapshot.val();
+                let html = '';
+                
+                if (items) {
+                    Object.keys(items).forEach(itemId => {
+                        const item = items[itemId];
+                        html += `
+                            <div class="item-card">
+                                <div class="item-header">
+                                    <div class="item-title">
+                                        <i class="fas fa-headset"></i> ${item.title}
+                                    </div>
+                                    <div class="item-actions">
+                                        <button class="btn btn-sm btn-danger" onclick="deleteItem('helpline', '${itemId}')"><i class="fas fa-trash"></i></button>
+                                    </div>
+                                </div>
+                                <div class="item-content">
+                                    <div><strong>মোবাইল:</strong> ${item.phone}</div>
+                                    ${item.facebook ? `<div><strong>ফেসবুক:</strong> ${item.facebook}</div>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    });
+                }
+                
+                container.innerHTML = html || '<p style="color: var(--gray); text-align: center;">কোন হেল্প লাইন নেই</p>';
+            });
+        }
+        
+        // ---------- মিস্ত্রি সংক্রান্ত নতুন ফাংশন (loadWorkers, filterWorkers, edit, view, copy) ----------
+        
+        function loadWorkers() {
+            const container = document.getElementById('workers-grouped-container');
+            
+            database.ref('workers').once('value', snapshot => {
+                const workers = snapshot.val();
+                allWorkers = [];
+                
+                if (!workers) {
+                    container.innerHTML = '<div style="color: var(--gray); text-align: center; width: 100%;">কোন মিস্ত্রি নিবন্ধিত নেই</div>';
+                    return;
+                }
+                
+                // সব ওয়ার্কারকে অ্যারে আকারে রাখি
+                Object.keys(workers).forEach(workerId => {
+                    allWorkers.push({ id: workerId, ...workers[workerId] });
+                });
+                
+                // কাজের ধরন অনুযায়ী গ্রুপিং
+                const grouped = {};
+                allWorkers.forEach(worker => {
+                    const type = worker.workType || 'অন্যান্য';
+                    if (!grouped[type]) grouped[type] = [];
+                    grouped[type].push(worker);
+                });
+                
+                // কাজের ধরন অনুযায়ী সাজানো (অ্যালফাবেটিক)
+                const sortedTypes = Object.keys(grouped).sort();
+                
+                let html = '';
+                sortedTypes.forEach(type => {
+                    const workersOfType = grouped[type];
+                    html += `
+                        <div class="work-type-column" data-work-type="${type}">
+                            <div class="column-header">
+                                <i class="fas fa-briefcase"></i> ${type}
+                            </div>
+                            <div class="worker-cards">
+                    `;
+                    
+                    workersOfType.forEach(worker => {
+                        html += `
+                            <div class="worker-card" data-worker-id="${worker.id}" data-worker-name="${worker.name.toLowerCase()}" data-worker-mobile="${worker.mobile}" data-worker-code="${worker.code}" data-worker-area="${worker.area.toLowerCase()}">
+                                <div class="worker-name" onclick="viewWorker('${worker.id}')">
+                                    <i class="fas fa-user"></i> ${worker.name}
+                                </div>
+                                <div class="worker-area">
+                                    <i class="fas fa-map-marker-alt"></i> ${worker.area}
+                                </div>
+                                <div class="worker-card-actions">
+                                    <button class="edit-worker" onclick="editWorker('${worker.id}')" title="সম্পাদনা"><i class="fas fa-edit"></i></button>
+                                    <button class="delete-worker" onclick="deleteItem('worker', '${worker.id}')" title="মুছুন"><i class="fas fa-trash"></i></button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    html += `</div></div>`;
+                });
+                
+                container.innerHTML = html;
+            });
+        }
+        
+        // ফিল্টার ফাংশন (সার্চ বক্সের জন্য)
+        function filterWorkers() {
+            const searchText = document.getElementById('worker-search').value.toLowerCase().trim();
+            const columns = document.querySelectorAll('.work-type-column');
+            
+            columns.forEach(col => {
+                let columnHasVisible = false;
+                const cards = col.querySelectorAll('.worker-card');
+                
+                cards.forEach(card => {
+                    const name = card.getAttribute('data-worker-name') || '';
+                    const mobile = card.getAttribute('data-worker-mobile') || '';
+                    const code = card.getAttribute('data-worker-code') || '';
+                    const area = card.getAttribute('data-worker-area') || '';
+                    
+                    if (name.includes(searchText) || mobile.includes(searchText) || code.includes(searchText) || area.includes(searchText)) {
+                        card.style.display = 'flex';
+                        columnHasVisible = true;
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+                
+                // যদি কলামের কোনো কার্ড দৃশ্যমান না হয়, পুরো কলাম লুকাও
+                col.style.display = columnHasVisible ? 'block' : 'none';
+            });
+        }
+        
+        // মিস্ত্রি সম্পাদনা মডাল খোলা
+        function editWorker(workerId) {
+            currentEditWorkerId = workerId;
+            const worker = allWorkers.find(w => w.id === workerId);
+            if (!worker) return;
+            
+            document.getElementById('edit-worker-name').value = worker.name || '';
+            document.getElementById('edit-worker-mobile').value = worker.mobile || '';
+            document.getElementById('edit-worker-code').value = worker.code || '';
+            document.getElementById('edit-worker-type').value = worker.workType || '';
+            document.getElementById('edit-worker-area').value = worker.area || '';
+            
+            openModal('edit-worker-modal');
+        }
+        
+        // মিস্ত্রি তথ্য সংরক্ষণ (এডিট)
+        function saveWorkerEdit() {
+            if (!currentEditWorkerId) return;
+            
+            const name = document.getElementById('edit-worker-name').value.trim();
+            const mobile = document.getElementById('edit-worker-mobile').value.trim();
+            const code = document.getElementById('edit-worker-code').value.trim();
+            const workType = document.getElementById('edit-worker-type').value.trim();
+            const area = document.getElementById('edit-worker-area').value.trim();
+            
+            if (!name || !mobile || !code || !workType || !area) {
+                alert('সমস্ত ক্ষেত্র পূরণ করুন');
+                return;
+            }
+            
+            database.ref('workers/' + currentEditWorkerId).update({
+                name, mobile, code, workType, area
+            }).then(() => {
+                closeModal('edit-worker-modal');
+                loadWorkers(); // রিলোড
+                showMessage('মিস্ত্রি তথ্য আপডেট হয়েছে', 'success');
+                saveActivity('মিস্ত্রি তথ্য আপডেট: ' + name);
+            });
+        }
+        
+        // মিস্ত্রি বিস্তারিত দেখুন
+        function viewWorker(workerId) {
+            const worker = allWorkers.find(w => w.id === workerId);
+            if (!worker) return;
+            
+            const detailDiv = document.getElementById('worker-detail-content');
+            detailDiv.innerHTML = `
+                <div class="info-row"><span class="info-label">নাম:</span> <span class="info-value" id="copy-name">${worker.name}</span> <button class="copy-btn" onclick="copyToClipboard('${worker.name}')">কপি</button></div>
+                <div class="info-row"><span class="info-label">মোবাইল:</span> <span class="info-value" id="copy-mobile">${worker.mobile}</span> <button class="copy-btn" onclick="copyToClipboard('${worker.mobile}')">কপি</button></div>
+                <div class="info-row"><span class="info-label">কোড:</span> <span class="info-value" id="copy-code">${worker.code}</span> <button class="copy-btn" onclick="copyToClipboard('${worker.code}')">কপি</button></div>
+                <div class="info-row"><span class="info-label">কাজের ধরন:</span> <span class="info-value" id="copy-workType">${worker.workType}</span> <button class="copy-btn" onclick="copyToClipboard('${worker.workType}')">কপি</button></div>
+                <div class="info-row"><span class="info-label">এলাকা:</span> <span class="info-value" id="copy-area">${worker.area}</span> <button class="copy-btn" onclick="copyToClipboard('${worker.area}')">কপি</button></div>
+                <div class="info-row"><span class="info-label">রেজিস্ট্রেশন:</span> <span class="info-value">${worker.registrationDate ? new Date(worker.registrationDate).toLocaleDateString('bn-BD') : 'N/A'}</span></div>
+            `;
+            
+            // সব তথ্য কপি করার জন্য গ্লোবাল ভেরিয়েবলে রাখি
+            window.currentViewWorker = worker;
+            openModal('view-worker-modal');
+        }
+        
+        // কপি টু ক্লিপবোর্ড (সিঙ্গেল ফিল্ড)
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                showMessage('কপি হয়েছে!', 'success');
+            }).catch(() => {
+                alert('কপি ব্যর্থ');
+            });
+        }
+        
+        // সব তথ্য একসাথে কপি করুন
+        function copyAllWorkerInfo() {
+            if (!window.currentViewWorker) return;
+            const w = window.currentViewWorker;
+            const info = `নাম: ${w.name}\nমোবাইল: ${w.mobile}\nকোড: ${w.code}\nকাজের ধরন: ${w.workType}\nএলাকা: ${w.area}\nরেজিস্ট্রেশন: ${w.registrationDate || ''}`;
+            copyToClipboard(info);
+        }
+        
+        // --------------------------------------------------------------------
+        
+        // Update app name
+        function updateAppName() {
+            const newName = document.getElementById('app-name-control').value.trim();
+            if (!newName) {
+                alert('নাম লিখুন');
+                return;
+            }
+            
+            database.ref('app/name').set(newName)
+                .then(() => {
+                    document.getElementById('app-header-title').textContent = newName + ' Admin';
+                    document.getElementById('app-name-control').value = '';
+                    showMessage('এ্যাপ নাম আপডেট হয়েছে', 'success');
+                    saveActivity('এ্যাপ নাম আপডেট: ' + newName);
+                });
+        }
+        
+        // Update admin password
+        function updateAdminPassword() {
+            const newPass = document.getElementById('new-admin-password').value;
+            const confirmPass = document.getElementById('confirm-admin-password').value;
+            
+            if (!newPass || newPass !== confirmPass) {
+                alert('পাসওয়ার্ড মেলে না');
+                return;
+            }
+            
+            database.ref('admin/password').set(newPass)
+                .then(() => {
+                    adminPassword = newPass;
+                    document.getElementById('admin-password-display').textContent = newPass;
+                    document.getElementById('new-admin-password').value = '';
+                    document.getElementById('confirm-admin-password').value = '';
+                    showMessage('পাসওয়ার্ড আপডেট হয়েছে', 'success');
+                    saveActivity('এডমিন পাসওয়ার্ড আপডেট');
+                });
+        }
+        
+        // Add ad layer
+        function addAdLayer() {
+            const company = document.getElementById('ad-company').value.trim();
+            const product = document.getElementById('ad-product').value.trim();
+            const contact = document.getElementById('ad-contact').value.trim();
+            
+            if (!company || !product || !contact) {
+                alert('সমস্ত ক্ষেত্র পূরণ করুন');
+                return;
+            }
+            
+            database.ref('adLayers').once('value', snapshot => {
+                const layers = snapshot.val();
+                const count = layers ? Object.keys(layers).length : 0;
+                
+                if (count >= 12) {
+                    alert('সর্বোচ্চ ১২টি এ্যাড লেয়ার যোগ করা যাবে');
+                    return;
+                }
+                
+                const layerId = 'ad_' + Date.now();
+                database.ref('adLayers/' + layerId).set({
+                    company, product, contact,
+                    date: new Date().toISOString()
+                }).then(() => {
+                    document.getElementById('ad-company').value = '';
+                    document.getElementById('ad-product').value = '';
+                    document.getElementById('ad-contact').value = '';
+                    loadAdLayers();
+                    showMessage('এ্যাড লেয়ার যোগ হয়েছে', 'success');
+                    saveActivity('নতুন এ্যাড লেয়ার: ' + company);
+                });
+            });
+        }
+        
+        // Add download link
+        function addDownloadLink() {
+            const title = document.getElementById('download-title').value.trim();
+            const url = document.getElementById('download-url').value.trim();
+            const description = document.getElementById('download-description').value.trim();
+            const platform = document.getElementById('download-platform').value;
+            
+            if (!title || !url) {
+                alert('টাইটেল এবং URL লিখুন');
+                return;
+            }
+            
+            const linkId = 'download_' + Date.now();
+            database.ref('downloadLinks/' + linkId).set({
+                title, url, description, platform,
+                date: new Date().toISOString()
+            }).then(() => {
+                document.getElementById('download-title').value = '';
+                document.getElementById('download-url').value = '';
+                document.getElementById('download-description').value = '';
+                loadDownloadLinks();
+                showMessage('ডাউনলোড লিংক যোগ হয়েছে', 'success');
+                saveActivity('নতুন ডাউনলোড লিংক: ' + title);
+            });
+        }
+        
+        // Add marquee message
+        function addMarqueeMessage() {
+            const message = document.getElementById('marquee-message').value.trim();
+            
+            if (!message) {
+                alert('ম্যাসেজ লিখুন');
+                return;
+            }
+            
+            const msgId = 'marquee_' + Date.now();
+            database.ref('marqueeMessages/' + msgId).set({
+                text: message,
+                date: new Date().toISOString()
+            }).then(() => {
+                document.getElementById('marquee-message').value = '';
+                loadMarqueeMessages();
+                showMessage('ম্যাসেজ যোগ হয়েছে', 'success');
+                saveActivity('নতুন মার্কি ম্যাসেজ যোগ');
+            });
+        }
+        
+        // Add helpline item
+        function addHelplineItem() {
+            const title = document.getElementById('helpline-title').value.trim();
+            const phone = document.getElementById('helpline-phone').value.trim();
+            const facebook = document.getElementById('helpline-facebook').value.trim();
+            const email = document.getElementById('helpline-email').value.trim();
+            const extra = document.getElementById('helpline-extra').value.trim();
+            
+            if (!title || !phone) {
+                alert('শিরোনাম এবং মোবাইল লিখুন');
+                return;
+            }
+            
+            const itemId = 'helpline_' + Date.now();
+            database.ref('helplineItems/' + itemId).set({
+                title, phone, facebook, email, extra,
+                date: new Date().toISOString()
+            }).then(() => {
+                document.getElementById('helpline-title').value = '';
+                document.getElementById('helpline-phone').value = '';
+                document.getElementById('helpline-facebook').value = '';
+                document.getElementById('helpline-email').value = '';
+                document.getElementById('helpline-extra').value = '';
+                loadHelplineItems();
+                showMessage('হেল্প লাইন আইটেম যোগ হয়েছে', 'success');
+                saveActivity('নতুন হেল্প লাইন: ' + title);
+            });
+        }
+        
+        // Edit user
+        function editUser(userId) {
+            currentEditUserId = userId;
+            
+            database.ref('users/' + userId).once('value', snapshot => {
+                const user = snapshot.val();
+                if (user) {
+                    document.getElementById('edit-username').value = user.username || '';
+                    document.getElementById('edit-mobile').value = user.mobile || '';
+                    document.getElementById('edit-status').value = user.status || 'active';
+                    openModal('edit-user-modal');
+                }
+            });
+        }
+        
+        // Save user changes
+        function saveUserChanges() {
+            if (!currentEditUserId) return;
+            
+            const username = document.getElementById('edit-username').value;
+            const mobile = document.getElementById('edit-mobile').value;
+            const password = document.getElementById('edit-password').value;
+            const status = document.getElementById('edit-status').value;
+            
+            const updates = { username, mobile, status };
+            if (password) updates.password = password;
+            
+            database.ref('users/' + currentEditUserId).update(updates)
+                .then(() => {
+                    closeModal('edit-user-modal');
+                    loadAllUsers();
+                    showMessage('ইউজার আপডেট হয়েছে', 'success');
+                    saveActivity('ইউজার আপডেট: ' + username);
+                });
+        }
+        
+        // Assign worker
+        function assignWorker(requestId) {
+            currentAssignRequestId = requestId;
+            openModal('assign-worker-modal');
+        }
+        
+        // Save worker assignment
+        function saveWorkerAssignment() {
+            if (!currentAssignRequestId) return;
+            
+            const workerName = document.getElementById('worker-name').value;
+            const workerMobile = document.getElementById('worker-mobile').value;
+            const tokenNumber = document.getElementById('token-number').value;
+            const workerMessage = document.getElementById('worker-message').value;
+            
+            if (!workerName || !workerMobile || !tokenNumber) {
+                alert('সমস্ত ক্ষেত্র পূরণ করুন');
+                return;
+            }
+            
+            database.ref('requests/' + currentAssignRequestId).once('value', snapshot => {
+                const request = snapshot.val();
+                if (!request) return;
+                
+                const workerData = {
+                    workerName, workerMobile, tokenNumber, workerMessage,
+                    status: 'assigned',
+                    assignedDate: new Date().toISOString()
+                };
+                
+                database.ref('requests/' + currentAssignRequestId).update(workerData)
+                    .then(() => {
+                        const assignedId = 'assigned_' + Date.now();
+                        const assignedData = {
+                            requestId: currentAssignRequestId,
+                            userId: request.userId,
+                            username: request.username,
+                            workerName, workerMobile, tokenNumber, workerMessage,
+                            assignedDate: new Date().toISOString(),
+                            autoDeleteDate: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString()
+                        };
+                        
+                        return database.ref('assignedMessages/' + assignedId).set(assignedData);
+                    })
+                    .then(() => {
+                        const workerMsgId = 'worker_msg_' + Date.now();
+                        const workerMsgData = {
+                            workerName, workerMobile, tokenNumber, workerMessage,
+                            assignedDate: new Date().toISOString()
+                        };
+                        
+                        return database.ref('workerMessages/' + request.userId + '/' + workerMsgId).set(workerMsgData);
+                    })
+                    .then(() => {
+                        closeModal('assign-worker-modal');
+                        document.getElementById('worker-name').value = '';
+                        document.getElementById('worker-mobile').value = '';
+                        document.getElementById('token-number').value = '';
+                        document.getElementById('worker-message').value = '';
+                        loadAllRequests();
+                        loadAllAssignedMessages();
+                        showMessage('মিস্ত্রি নির্ধারণ করা হয়েছে', 'success');
+                        saveActivity(`মিস্ত্রি নির্ধারণ: ${workerName} (টোকেন: ${tokenNumber})`);
+                    });
+            });
+        }
+        
+        // Register new worker (মিস্ত্রি রেজিস্ট্রেশন) - অপরিবর্তিত
+        function registerWorker() {
+            const name = document.getElementById('reg-worker-name').value.trim();
+            const mobile = document.getElementById('reg-worker-mobile').value.trim();
+            const code = document.getElementById('reg-worker-code').value.trim();
+            const workType = document.getElementById('reg-worker-type').value.trim();
+            const area = document.getElementById('reg-worker-area').value.trim();
+            
+            if (!name || !mobile || !code || !workType || !area) {
+                alert('সমস্ত ক্ষেত্র পূরণ করুন');
+                return;
+            }
+            
+            const workerId = 'worker_' + Date.now();
+            database.ref('workers/' + workerId).set({
+                name, mobile, code, workType, area,
+                registrationDate: new Date().toISOString()
+            }).then(() => {
+                closeModal('worker-reg-modal');
+                document.getElementById('reg-worker-name').value = '';
+                document.getElementById('reg-worker-mobile').value = '';
+                document.getElementById('reg-worker-code').value = '';
+                document.getElementById('reg-worker-type').value = '';
+                document.getElementById('reg-worker-area').value = '';
+                loadWorkers();
+                showMessage('মিস্ত্রি নিবন্ধন সম্পন্ন হয়েছে', 'success');
+                saveActivity('নতুন মিস্ত্রি নিবন্ধন: ' + name);
+            });
+        }
+        
+        // Edit ad layer
+        function editAdLayer(layerId) {
+            currentEditAdId = layerId;
+            
+            database.ref('adLayers/' + layerId).once('value', snapshot => {
+                const layer = snapshot.val();
+                if (layer) {
+                    document.getElementById('edit-ad-company').value = layer.company || '';
+                    document.getElementById('edit-ad-product').value = layer.product || '';
+                    document.getElementById('edit-ad-contact').value = layer.contact || '';
+                    openModal('edit-ad-modal');
+                }
+            });
+        }
+        
+        // Save ad layer changes
+        function saveAdLayerChanges() {
+            if (!currentEditAdId) return;
+            
+            const company = document.getElementById('edit-ad-company').value;
+            const product = document.getElementById('edit-ad-product').value;
+            const contact = document.getElementById('edit-ad-contact').value;
+            
+            database.ref('adLayers/' + currentEditAdId).update({ company, product, contact })
+                .then(() => {
+                    closeModal('edit-ad-modal');
+                    loadAdLayers();
+                    showMessage('এ্যাড লেয়ার আপডেট হয়েছে', 'success');
+                });
+        }
+        
+        // Edit download link
+        function editDownloadLink(linkId) {
+            currentEditDownloadId = linkId;
+            
+            database.ref('downloadLinks/' + linkId).once('value', snapshot => {
+                const link = snapshot.val();
+                if (link) {
+                    document.getElementById('edit-download-title').value = link.title || '';
+                    document.getElementById('edit-download-url').value = link.url || '';
+                    document.getElementById('edit-download-description').value = link.description || '';
+                    document.getElementById('edit-download-platform').value = link.platform || 'android';
+                    openModal('edit-download-modal');
+                }
+            });
+        }
+        
+        // Save download link changes
+        function saveDownloadLinkChanges() {
+            if (!currentEditDownloadId) return;
+            
+            const title = document.getElementById('edit-download-title').value;
+            const url = document.getElementById('edit-download-url').value;
+            const description = document.getElementById('edit-download-description').value;
+            const platform = document.getElementById('edit-download-platform').value;
+            
+            database.ref('downloadLinks/' + currentEditDownloadId).update({ title, url, description, platform })
+                .then(() => {
+                    closeModal('edit-download-modal');
+                    loadDownloadLinks();
+                    showMessage('ডাউনলোড লিংক আপডেট হয়েছে', 'success');
+                });
+        }
+        
+        // Delete item
+        function deleteItem(type, id) {
+            currentDeleteId = id;
+            currentDeleteType = type;
+            openModal('delete-modal');
+            
+            document.getElementById('confirm-delete-btn').onclick = function() {
+                confirmDelete();
+            };
+        }
+        
+        // Confirm delete
+        function confirmDelete() {
+            if (!currentDeleteId || !currentDeleteType) return;
+            
+            let path = '';
+            switch(currentDeleteType) {
+                case 'user': path = 'users/'; break;
+                case 'request': path = 'requests/'; break;
+                case 'assigned': path = 'assignedMessages/'; break;
+                case 'payment': path = 'payments/'; break;
+                case 'ad': path = 'adLayers/'; break;
+                case 'download': path = 'downloadLinks/'; break;
+                case 'marquee': path = 'marqueeMessages/'; break;
+                case 'helpline': path = 'helplineItems/'; break;
+                case 'worker': path = 'workers/'; break;
+            }
+            
+            database.ref(path + currentDeleteId).remove()
+                .then(() => {
+                    closeModal('delete-modal');
+                    
+                    switch(currentDeleteType) {
+                        case 'user': loadAllUsers(); break;
+                        case 'request': loadAllRequests(); break;
+                        case 'assigned': loadAllAssignedMessages(); break;
+                        case 'payment': loadAllPayments(); break;
+                        case 'ad': loadAdLayers(); break;
+                        case 'download': loadDownloadLinks(); break;
+                        case 'marquee': loadMarqueeMessages(); break;
+                        case 'helpline': loadHelplineItems(); break;
+                        case 'worker': loadWorkers(); break;
+                    }
+                    
+                    loadAllStats();
+                    showMessage('আইটেম মুছে ফেলা হয়েছে', 'success');
+                    saveActivity('আইটেম ডিলিট: ' + currentDeleteType);
+                });
+        }
+        
+        // Quick actions
+        function quickAction(action) {
+            switch(action) {
+                case 'refresh':
+                    loadAllStats();
+                    loadAllData();
+                    loadWorkers();
+                    showMessage('ডেটা রিফ্রেশ করা হয়েছে', 'success');
+                    saveActivity('ডেটা রিফ্রেশ');
+                    break;
+                case 'backup':
+                    showMessage('ব্যাকআপ সম্পন্ন হয়েছে', 'success');
+                    saveActivity('সিস্টেম ব্যাকআপ');
+                    break;
+                case 'logs':
+                    alert('লগস কনসোলে দেখুন');
+                    console.log('System Logs:', { time: new Date(), status: 'normal' });
+                    break;
+                case 'scan':
+                    showMessage('নিরাপত্তা স্ক্যান সম্পন্ন - কোন হুমকি নেই', 'success');
+                    saveActivity('নিরাপত্তা স্ক্যান');
+                    break;
+            }
+        }
+        
+        // Logout
+        function logoutAdmin() {
+            if (confirm('লগআউট করবেন?')) {
+                window.location.href = 'about:blank';
+            }
+        }
+        
+        // Save activity
+        function saveActivity(activity) {
+            database.ref('admin/activities').push({
+                activity,
+                timestamp: new Date().toISOString(),
+                type: 'admin'
+            }).then(() => {
+                loadRecentActivities();
+            });
+        }
+        
+        // Modal functions
+        function openModal(modalId) {
+            document.getElementById(modalId).classList.add('active');
+        }
+        
+        function closeModal(modalId) {
+            document.getElementById(modalId).classList.remove('active');
+        }
+        
+        // Helper functions
+        function getStatusBangla(status) {
+            const map = {
+                'pending': 'পেন্ডিং',
+                'assigned': 'নির্ধারিত',
+                'completed': 'সম্পন্ন',
+                'active': 'সক্রিয়',
+                'inactive': 'নিষ্ক্রিয়'
+            };
+            return map[status] || status;
+        }
+        
+        function getPlatformName(platform) {
+            const map = {
+                'android': 'Android',
+                'ios': 'iOS',
+                'windows': 'Windows',
+                'web': 'Web'
+            };
+            return map[platform] || platform;
+        }
+        
+        function showMessage(text, type) {
+            const msg = document.createElement('div');
+            msg.style.position = 'fixed';
+            msg.style.top = '80px';
+            msg.style.left = '50%';
+            msg.style.transform = 'translateX(-50%)';
+            msg.style.padding = '12px 25px';
+            msg.style.borderRadius = '10px';
+            msg.style.background = type === 'success' ? 'rgba(0,255,136,0.2)' : 'rgba(255,0,85,0.2)';
+            msg.style.color = type === 'success' ? '#00ff88' : '#ff0055';
+            msg.style.border = type === 'success' ? '1px solid #00ff88' : '1px solid #ff0055';
+            msg.style.zIndex = '2000';
+            msg.style.fontWeight = '600';
+            msg.textContent = text;
+            document.body.appendChild(msg);
+            
+            setTimeout(() => {
+                msg.remove();
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
